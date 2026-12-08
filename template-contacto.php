@@ -19,7 +19,7 @@ get_header(); ?>
                     <?php wp_nonce_field('bp_form_contacto', 'bp_form_nonce'); ?>
                     <?php bp_form_field('text', 'nombre', 'Nombre'); ?>
                     <?php bp_form_field('email', 'email', 'Email'); ?>
-                    <?php bp_form_field('text', 'numPedido', 'No pedido', false); ?>
+                    <?php bp_form_field('text', 'numPedido', 'Número pedido', false); ?>
                     <p class="bp-form-row">
                         <label for="mensaje">Mensaje <span class="bp-form-required">*</span></label>
                         <textarea name="mensaje" id="mensaje" placeholder="Escribe tu mensaje..." required></textarea>

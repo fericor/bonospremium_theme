@@ -80,11 +80,31 @@
             <div class="bp-footer-col">
                 <h4 class="bp-footer-title">Contáctanos</h4>
                 <div class="bp-footer-contact">
-                    <p><a href="<?php echo home_url('/contacto'); ?>"><i class="fas fa-envelope"></i> Contacta con nosotros</a></p>
+                    <p><a href="<?php echo home_url('/contacta-con-nosotors/'); ?>"><i class="fas fa-envelope"></i> Contacta con nosotros</a></p>
                     <div class="bp-footer-social">
-                        <a href="https://facebook.com/bonospremiumlanzarote" target="_blank" rel="noopener"><i class="fab fa-facebook-f"></i></a>
-                        <a href="https://instagram.com/bonospremiumlanzarote" target="_blank" rel="noopener"><i class="fab fa-instagram"></i></a>
-                        <a href="https://wa.me/34600000000" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i></a>
+                        <?php
+                        $bp_social = get_option('bp_theme_settings', array());
+                        if (!is_array($bp_social)) $bp_social = array();
+                        $social_links = array(
+                            'facebook'  => array('fab fa-facebook-f', 'Facebook'),
+                            'instagram' => array('fab fa-instagram', 'Instagram'),
+                            'whatsapp'  => array('fab fa-whatsapp', 'WhatsApp'),
+                            'twitter'   => array('fab fa-twitter', 'X / Twitter'),
+                            'youtube'   => array('fab fa-youtube', 'YouTube'),
+                            'tiktok'    => array('fab fa-tiktok', 'TikTok'),
+                        );
+                        $has_social = false;
+                        foreach ($social_links as $key => $info) {
+                            $url = isset($bp_social['social_' . $key]) ? $bp_social['social_' . $key] : '';
+                            if ($url !== '') {
+                                $has_social = true;
+                                echo '<a href="' . esc_url($url) . '" target="_blank" rel="noopener" title="' . $info[1] . '"><i class="' . $info[0] . '"></i></a>' . "\n";
+                            }
+                        }
+                        if (!$has_social) {
+                            echo '<!-- Sin redes sociales configuradas -->';
+                        }
+                        ?>
                     </div>
                 </div>
             </div>

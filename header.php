@@ -18,7 +18,22 @@
         <div class="bp-header-container bp-header-inner">
             <div class="bp-header-left">
                 <?php if ( class_exists('WooCommerce') && (is_product() || is_checkout()) ) : ?>
-                <button class="bp-back-button" onclick="window.history.back()" aria-label="Atrás">
+                <script>
+// 25/11/2026: en apps/WebView no hay historial del sitio y history.back() llevaba
+// a una página interna de la app que no carga. Solo retrocede si la página
+// anterior es del propio dominio; si no, va a la portada.
+function bpVolver() {
+    try {
+        var ref = document.referrer || '';
+        if (ref && ref.indexOf(location.origin) === 0 && window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+    } catch (e) {}
+    window.location.href = '/';
+}
+</script>
+<button class="bp-back-button" onclick="bpVolver()" aria-label="Atrás">
                     <i class="fas fa-chevron-left"></i>
                 </button>
                 <?php else : ?>

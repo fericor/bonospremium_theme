@@ -111,6 +111,66 @@ function bp_auth_find_or_create_user($email, $name, $provider) {
     return get_user_by('ID', $user_id);
 }
 
+/**
+ * 25/11/2026: rellenar nombre/apellidos y los campos de facturación cuando se
+ * entra con Google/Apple. Antes solo se guardaba "first_name" con el nombre
+ * completo y el checkout salía vacío porque WooCommerce lee billing_first_name.
+ */
+function bp_auth_sync_names($user_id, $full_name = '', $given = '', $family = '') {
+    $user_id = (int)$user_id;
+    if ($user_id <= 0) return;
+
+    $given  = trim((string)$given);
+    $family = trim((string)$family);
+    $full   = trim((string)$full_name);
+
+    if ($given === '' && $family === '' && $full !== '') {
+        $parts = preg_split('/\s+/u', $full);
+        if (count($parts) > 1) {
+            $family = array_pop($parts);
+            $given  = implode(' ', $parts);
+        } else {
+            $given = $full;
+        }
+    }
+    if ($given === '' && $family !== '') { $given = $family; $family = ''; }
+
+    $first_actual = (string)get_user_meta($user_id, 'first_name', true);
+    $last_actual  = (string)get_user_meta($user_id, 'last_name', true);
+
+    if ($given !== '' && $first_actual === '')  { update_user_meta($user_id, 'first_name', $given); }
+    if ($family !== '' && $last_actual === '') { update_user_meta($user_id, 'last_name', $family); }
+
+    // Display name si está vacío o es el email
+    $u = get_userdata($user_id);
+    if ($u && ($u->display_name === '' || $u->display_name === $u->user_email || strpos($u->display_name, '@') !== false)) {
+        $nombre = trim(((string)get_user_meta($user_id, 'first_name', true)) . ' ' . ((string)get_user_meta($user_id, 'last_name', true)));
+        if ($nombre !== '') {
+            wp_update_user(array('ID' => $user_id, 'display_name' => $nombre));
+        }
+    }
+
+    // Usuarios antiguos: se guardó el nombre completo en first_name y sin apellidos.
+    $f1 = (string)get_user_meta($user_id, 'first_name', true);
+    $l1 = (string)get_user_meta($user_id, 'last_name', true);
+    if ($l1 === '' && strpos($f1, ' ') !== false) {
+        $partes = preg_split('/\s+/u', $f1);
+        $l1 = array_pop($partes);
+        $f1 = implode(' ', $partes);
+        update_user_meta($user_id, 'first_name', $f1);
+        update_user_meta($user_id, 'last_name', $l1);
+    }
+
+    // Campos de facturación de WooCommerce (lo que pinta el checkout)
+    $bf = (string)get_user_meta($user_id, 'billing_first_name', true);
+    $bl = (string)get_user_meta($user_id, 'billing_last_name', true);
+    $f1 = (string)get_user_meta($user_id, 'first_name', true);
+    $l1 = (string)get_user_meta($user_id, 'last_name', true);
+
+    if ($bf === '' && $f1 !== '') { update_user_meta($user_id, 'billing_first_name', $f1); }
+    if ($bl === '' && $l1 !== '') { update_user_meta($user_id, 'billing_last_name', $l1); }
+}
+
 function bp_auth_login_user($user, $redirect_to = '') {
     if (is_wp_error($user)) {
         wp_die('Error de autenticación: ' . $user->get_error_message());
@@ -212,8 +272,13 @@ function bp_auth_google_callback() {
 
     $email = sanitize_email($user_data['email']);
     $name  = isset($user_data['name']) ? sanitize_text_field($user_data['name']) : $email;
+    $given  = isset($user_data['given_name']) ? sanitize_text_field($user_data['given_name']) : '';
+    $family = isset($user_data['family_name']) ? sanitize_text_field($user_data['family_name']) : '';
 
     $user = bp_auth_find_or_create_user($email, $name, 'google');
+    if (!is_wp_error($user)) {
+        bp_auth_sync_names($user->ID, $name, $given, $family);
+    }
     bp_auth_login_user($user);
 }
 
@@ -300,14 +365,18 @@ function bp_auth_apple_callback() {
 
     $email = isset($payload['email']) ? sanitize_email($payload['email']) : '';
     $name  = '';
+    $given = '';
+    $family = '';
 
     // Si Apple envía user en el POST inicial (solo primera vez)
     if ($user_json) {
         $user_data = json_decode($user_json, true);
         if (isset($user_data['name']['firstName'])) {
-            $name = $user_data['name']['firstName'];
+            $given = sanitize_text_field($user_data['name']['firstName']);
+            $name  = $given;
             if (isset($user_data['name']['lastName'])) {
-                $name .= ' ' . $user_data['name']['lastName'];
+                $family = sanitize_text_field($user_data['name']['lastName']);
+                $name  .= ' ' . $family;
             }
         }
     }
@@ -321,6 +390,9 @@ function bp_auth_apple_callback() {
 
     $name = $name ?: $email;
     $user = bp_auth_find_or_create_user($email, $name, 'apple');
+    if (!is_wp_error($user)) {
+        bp_auth_sync_names($user->ID, $name, $given, $family);
+    }
     bp_auth_login_user($user);
 }
 

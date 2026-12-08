@@ -11,6 +11,7 @@ get_header(); ?>
             $city                   = get_field('localidad') ?: get_post_meta(get_the_ID(), 'localidad', true);
             $nombre_establecimiento = get_field('nombre_establecimiento') ?: get_post_meta(get_the_ID(), 'nombre_establecimiento', true);
             $excerpt                = get_the_excerpt();
+            $descripcion            = $product->get_description();
             // 25/08: la ficha usa el MISMO resolver que el loop (bp_resolver_precio_loop)
             // para que respete la variación por defecto / seleccionada en el producto.
             // Fallback: si el producto es simple o el resolver no está, usar get_sale_price().
@@ -52,7 +53,7 @@ get_header(); ?>
                 <div class="bp-slider">
                     <div class="bp-slider-track">
                         <?php
-                        // 21/10/2026: portada + galería SIN fotos repetidas y a máxima calidad.
+                        // 29/10/2026: solo galería (sin portada), deduplicada y a máxima calidad.
                         // - Deduplica por contenido (md5 del fichero), no por ID: al subir dos veces
                         //   la misma foto WP crea IMG_x-1.jpeg con otro ID y salían dos iguales.
                         // - Tamaño 'full' + srcset con el ancho real del slider (máx 564px): el
@@ -60,10 +61,12 @@ get_header(); ?>
                         $bp_sizes  = '(max-width: 768px) 100vw, 564px';
                         $bp_seen   = array();
                         $bp_first  = true;
-                        $bp_slides = array_merge(
-                            array((int) $product->get_image_id()),
-                            (array) $product->get_gallery_image_ids()
-                        );
+                        // 29/10/2026: el carrusel usa SOLO la galería. La portada queda
+                        // como respaldo únicamente si el producto no tiene galería.
+                        $bp_gallery = (array) $product->get_gallery_image_ids();
+                        $bp_slides  = !empty($bp_gallery)
+                            ? $bp_gallery
+                            : array((int) $product->get_image_id());
                         foreach ($bp_slides as $bp_id) {
                             if (!$bp_id || isset($bp_seen[$bp_id])) { continue; }
                             $bp_seen[$bp_id] = 1;
@@ -87,6 +90,8 @@ get_header(); ?>
                         }
                         ?>
                     </div>
+                    <button type="button" class="bp-slider-nav bp-slider-prev" aria-label="Imagen anterior"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+                    <button type="button" class="bp-slider-nav bp-slider-next" aria-label="Imagen siguiente"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 18l6-6-6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                     <div class="bp-slider-dots"></div>
                 </div>
             </div>
@@ -131,9 +136,19 @@ get_header(); ?>
                     // "se quede en la misma página". Para VARIABLES se mantiene el form
                     // estándar (necesita seleccionar variación).
                     if ( $product && $product->is_type('simple') ) {
-                        // Añadir a la URL actual del producto (como hace WooCommerce)
-                        $url_add = esc_url_raw( add_query_arg('add-to-cart', $product->get_id(), get_permalink($product->get_id())) );
-                        echo '<a href="' . $url_add . '" rel="nofollow" class="bp-comprar-btn button alt">Comprar</a>';
+                        // 24/11: si el bono está agotado o no es comprable, el botón
+                        // no puede ser un enlace (WooCommerce lo rechaza en silencio y
+                        // parece que «no hace nada»): se muestra como AGOTADO.
+                        $bp_sin_precio = ($product->get_price() === '' || $product->get_price() === null);
+                        if ( ! $product->is_purchasable() && $bp_sin_precio ) {
+                            // Producto promocional sin precio (p. ej. «10% adicional»): sin botón.
+                        } elseif ( ! $product->is_purchasable() || ! $product->is_in_stock() ) {
+                            echo '<span class="bp-comprar-btn bp-comprar-agotado" style="background:#c9ced6;color:#fff;cursor:not-allowed;pointer-events:none;opacity:.9;display:inline-flex;align-items:center;justify-content:center">Agotado</span>';
+                        } else {
+                            // Añadir a la URL actual del producto (como hace WooCommerce)
+                            $url_add = esc_url_raw( add_query_arg('add-to-cart', $product->get_id(), get_permalink($product->get_id())) );
+                            echo '<a href="' . $url_add . '" rel="nofollow" class="bp-comprar-btn button alt">Comprar</a>';
+                        }
                     } else {
                         woocommerce_template_single_add_to_cart();
                     }
@@ -144,8 +159,17 @@ get_header(); ?>
             <div class="bp-single-summary-rest">
 
                 <h3 class="bp-section-title bp-color-primary">Tu experiencia</h3>
-                <?php if (!empty($excerpt)) : ?>
-                    <div class="bp-single-desc"><?php echo apply_filters('the_excerpt', $excerpt); ?></div>
+                <?php if (!empty($descripcion) || !empty($excerpt)) : ?>
+                    <div class="bp-single-desc"><?php
+                        // 22/10/2026: mostrar la DESCRIPCIÓN del producto (la que se edita en el
+                        // editor) para que se vean negritas, cursivas y listas. Si está vacía,
+                        // se mantiene el extracto como respaldo.
+                        if (!empty($descripcion)) {
+                            echo apply_filters('the_content', $descripcion);
+                        } else {
+                            echo apply_filters('the_excerpt', $excerpt);
+                        }
+                    ?></div>
                 <?php endif; ?>
 
                 <?php if (!empty($condiciones)) : ?>
@@ -232,7 +256,7 @@ get_header(); ?>
     color: var(--bp-text-light); line-height: 1.5;
 }
 .bp-condiciones-body ul { text-align: justify; }
-.bp-condiciones-body ul li { padding-bottom: 15px; }
+.bp-condiciones-body ul li { padding-bottom: 0; }
 
 /* ===== Barra sutil de compartir + mapa (27/08) ===== */
 .bp-share-bar {

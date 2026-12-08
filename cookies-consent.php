@@ -24,6 +24,13 @@
 </div>
 
 <style>
+/* 25/11/2026: con el banner visible, la barra fija de compra se sube para que
+   no quede tapada (el banner tiene z-index mayor). */
+:root { --bp-cookie-h: 0px; }
+body.bp-cookie-open .bp-single-cart,
+body.bp-cookie-open .bp-single-summary:has(.variations_form) .single_variation_wrap {
+    bottom: var(--bp-cookie-h, 0px) !important;
+}
 .bp-cookie-banner {
     position: fixed;
     left: 0;
@@ -93,27 +100,55 @@
 </style>
 
 <script>
+// 25/11/2026: helpers en ámbito GLOBAL. Antes vivían dentro del bloque de arranque
+// y bpCookieAccept() (definida fuera) lanzaba ReferenceError al pulsar ACEPTAR:
+// el banner no se ocultaba. En navegadores integrados (Google/apps iOS) las cookies
+// pueden estar bloqueadas, así que se usa localStorage como respaldo.
+function bpGetCookie(name) {
+    var m = document.cookie.match('(^|; )' + name + '=([^;]*)');
+    if (m) return decodeURIComponent(m[2]);
+    try { return localStorage.getItem('bp_' + name) || ''; } catch (e) { return ''; }
+}
+
+function bpSetConsent(value) {
+    var guardada = false;
+    try {
+        document.cookie = 'bp_cookie_consent=' + value + '; max-age=15552000; path=/; SameSite=Lax';
+        guardada = document.cookie.indexOf('bp_cookie_consent=' + value) !== -1;
+    } catch (e) { guardada = false; }
+    try { localStorage.setItem('bp_bp_cookie_consent', value); } catch (e) {}
+    return guardada;
+}
+
 (function() {
-    function bpGetCookie(name) {
-        var m = document.cookie.match('(^|; )' + name + '=([^;]*)');
-        return m ? decodeURIComponent(m[2]) : '';
-    }
     var banner = document.getElementById('bp-cookie-banner');
     if (!banner) return;
     var consent = bpGetCookie('bp_cookie_consent');
     if (consent === 'all' || consent === 'essential') {
         banner.parentNode.removeChild(banner);
+        document.body.classList.remove('bp-cookie-open');
         return;
     }
-    // Mostrar con animación
     banner.style.display = 'block';
-    setTimeout(function() { banner.classList.add('bp-cookie-visible'); }, 80);
+    setTimeout(function() {
+        banner.classList.add('bp-cookie-visible');
+        document.body.classList.add('bp-cookie-open');
+        document.documentElement.style.setProperty('--bp-cookie-h', banner.offsetHeight + 'px');
+    }, 80);
 })();
 
-// Aceptar todas las cookies: guarda elección, actualiza Consent Mode y recarga
-// (al recargar se cargan los scripts de marketing/analítica ahora permitidos).
+function bpCookieRelease() {
+    document.body.classList.remove('bp-cookie-open');
+    document.documentElement.style.removeProperty('--bp-cookie-h');
+}
+
+// Aceptar todas: guarda la elección, oculta el banner y actualiza Consent Mode.
+// Sin recarga: en WebView la cookie puede no persistir y el banner volvería a salir.
 function bpCookieAccept() {
-    document.cookie = 'bp_cookie_consent=all; max-age=15552000; path=/; SameSite=Lax';
+    bpSetConsent('all');
+    var _b = document.getElementById('bp-cookie-banner');
+    if (_b) { _b.classList.remove('bp-cookie-visible'); _b.style.display = 'none'; }
+    bpCookieRelease();
     var d = window.dataLayer || (window.dataLayer = []);
     (function() {
         function g() { d.push(arguments); }
@@ -126,13 +161,13 @@ function bpCookieAccept() {
             'personalization_storage': 'granted'
         });
     })();
-    location.reload();
 }
 
-// Solo esenciales: guarda elección y oculta el banner (scripts de terceros bloqueados)
+// Solo esenciales: guarda elección y oculta el banner.
 function bpCookieEssential() {
-    document.cookie = 'bp_cookie_consent=essential; max-age=15552000; path=/; SameSite=Lax';
+    bpSetConsent('essential');
     var banner = document.getElementById('bp-cookie-banner');
-    if (banner) banner.parentNode.removeChild(banner);
+    if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+    bpCookieRelease();
 }
 </script>

@@ -520,12 +520,11 @@ add_filter('woocommerce_sale_flash', '__return_false');
 // ⚠️ En template_redirect (no send_headers): las conditionals de WooCommerce
 // (is_cart/is_checkout/is_account_page) solo resuelven tras query_posts().
 add_action("template_redirect", function() {
-    if (function_exists('is_cart') && (is_cart() || is_checkout() || is_account_page())) {
-        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
-        header('Pragma: no-cache');
-    } else {
-        header('Cache-Control: no-cache, must-revalidate, max-age=0');
-    }
+    // 25/11/2026: TODO el HTML con no-store. Antes home/tienda/productos iban en
+    // no-cache y los navegadores integrados (apps/WebView) seguían mostrando la
+    // versión vieja del banner de cookies y del botón atrás.
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
     header('Expires: Wed, 11 Jan 1984 05:00:00 GMT');
 });
 
@@ -1056,22 +1055,46 @@ add_action('wp_footer', function() {
         });
         if (typeof grecaptcha === 'undefined' || typeof grecaptcha.ready !== 'function') return;
         grecaptcha.ready(function() {
-            function fillCaptcha() {
-                $('.bp-form').each(function() {
-                    var $form = $(this);
-                    if ($form.find('input[name="g-recaptcha-response"]').length) return;
-                    grecaptcha.execute('<?php echo esc_js($site); ?>', {action: 'submit'}).then(function(token) {
-                        if (!$form.find('input[name="g-recaptcha-response"]').length) {
-                            $('<input>').attr({type: 'hidden', name: 'g-recaptcha-response', value: token}).appendTo($form);
-                        } else {
-                            $form.find('input[name="g-recaptcha-response"]').val(token);
-                        }
-                    });
+            var BP_SITE = '<?php echo esc_js($site); ?>';
+            function bpSetToken($form, token) {
+                var $inp = $form.find('input[name="g-recaptcha-response"]');
+                if (!$inp.length) {
+                    $inp = $('<input>').attr({type: 'hidden', name: 'g-recaptcha-response'}).appendTo($form);
+                }
+                $inp.val(token).data('bpTs', Date.now()).data('bpUsed', false);
+            }
+            function bpRefresh($form) {
+                if (typeof grecaptcha === 'undefined' || typeof grecaptcha.execute !== 'function') return null;
+                return grecaptcha.execute(BP_SITE, {action: 'submit'}).then(function(token) {
+                    bpSetToken($form, token);
+                    return token;
                 });
             }
-            fillCaptcha();
-            // Regenerar token si ha pasado tiempo (cada 100s)
-            setInterval(fillCaptcha, 100000);
+            // Token inicial y refresco cada 60s: el token de reCAPTCHA v3 caduca a los 2 minutos.
+            $('.bp-form').each(function() { bpRefresh($(this)); });
+            setInterval(function() {
+                $('.bp-form').each(function() {
+                    var $f = $(this);
+                    if ($f.data('bpSending')) return;
+                    bpRefresh($f);
+                });
+            }, 60000);
+
+            // El token de v3 es de un solo uso: si ya se envio o es viejo, se pide otro antes de enviar.
+            $('.bp-form').on('submit', function(e) {
+                var $form = $(this);
+                if ($form.data('bpSending')) { e.preventDefault(); return; }
+                var $inp = $form.find('input[name="g-recaptcha-response"]');
+                var fresh = $inp.length && $inp.val() && !$inp.data('bpUsed') && (Date.now() - ($inp.data('bpTs') || 0) < 60000);
+                if (fresh) { $inp.data('bpUsed', true); return; }
+                if (typeof grecaptcha === 'undefined' || typeof grecaptcha.execute !== 'function') return;
+                e.preventDefault();
+                bpRefresh($form).then(function() {
+                    $form.find('input[name="g-recaptcha-response"]').data('bpUsed', true);
+                    $form.data('bpSending', true);
+                    $form[0].submit();
+                });
+            });
         });
     });
     </script>
@@ -1243,10 +1266,14 @@ add_filter('woocommerce_order_button_text', function() {
 function bp_get_user_wallet($user_id) {
     global $wpdb;
     $saldo = 0;
-    $row = $wpdb->get_row($wpdb->prepare(
-        "SELECT saldo FROM {$wpdb->prefix}usuario_creditos WHERE user_id = %d", $user_id
-    ));
-    if ($row) $saldo = floatval($row->saldo);
+    // Modelo de bloques: el saldo total es la suma de todos sus bloques (recargas)
+    if (function_exists('bp_get_user_credit_balance')) {
+        $saldo = (float) bp_get_user_credit_balance($user_id);
+    } else {
+        $saldo = (float) $wpdb->get_var($wpdb->prepare(
+            "SELECT COALESCE(SUM(saldo),0) FROM {$wpdb->prefix}usuario_creditos WHERE user_id = %d", $user_id
+        ));
+    }
 
     $historial = $wpdb->get_results($wpdb->prepare(
         "SELECT * FROM {$wpdb->prefix}credito_transacciones WHERE user_id = %d ORDER BY fecha_transaccion DESC LIMIT 15",
@@ -1279,7 +1306,7 @@ add_action('woocommerce_account_credito-bonospremium_endpoint', function() {
                 <i class="fas fa-wallet"></i>
                 <div>
                     <h2>Crédito BonosPremium</h2>
-                    <p>Tu saldo y cómo recargarlo</p>
+                    <p><?php echo bp_recarga_credito_visible() ? 'Tu saldo y cómo recargarlo' : 'Tu saldo y tus movimientos'; ?></p>
                 </div>
             </div>
         </div>
@@ -1293,6 +1320,7 @@ add_action('woocommerce_account_credito-bonospremium_endpoint', function() {
             <p class="bp-credit-balance-info">Este saldo se descuenta automáticamente en tu próximo pedido.</p>
         </div>
 
+        <?php if (bp_recarga_credito_visible()) : ?>
         <!-- Formulario para añadir crédito -->
         <div class="bp-credit-box">
             <h3><i class="fas fa-plus-circle"></i> Añadir crédito</h3>
@@ -1322,6 +1350,7 @@ add_action('woocommerce_account_credito-bonospremium_endpoint', function() {
                 <p class="bp-credit-note"><i class="fas fa-lock"></i> Pago seguro. Serás redirigido a la pasarela de pago.</p>
             </form>
         </div>
+        <?php endif; ?>
 
         <!-- Historial -->
         <div class="bp-credit-box">
@@ -1378,6 +1407,7 @@ add_action('woocommerce_account_credito-bonospremium_endpoint', function() {
 // Procesar la compra de crédito (crea pedido y redirige al checkout/pago)
 add_action('init', function() {
     if (isset($_POST['bp_add_credit']) && isset($_POST['bp_credit_nonce'])) {
+        if (!bp_recarga_credito_visible()) { wp_safe_redirect(wc_get_account_endpoint_url('credito-bonospremium')); exit; }
         if (!wp_verify_nonce($_POST['bp_credit_nonce'], 'bp_credit_purchase')) {
             wp_die('Nonce inválido.');
         }
@@ -1761,7 +1791,20 @@ add_action('wp_head', function() {
 }, 5);
 // Vaciar carrito al entrar a un producto o al shop
 // Evita que queden productos de compras anteriores acumulados
+// Interruptor (panel: BonosPremium > Integraciones > Carrito). Desactivado por defecto.
+function bp_cart_vaciar_navegando() {
+    if (function_exists('bp_get_setting')) {
+        return !empty(bp_get_setting('cart_vaciar_navegando', 0));
+    }
+    return false;
+}
+
 add_action("template_redirect", function() {
+    // DESACTIVADO por defecto (27/11/2026): el carrito conserva los bonos al navegar.
+    // Para volver al comportamiento antiguo: panel > Integraciones > Carrito > casilla.
+    if (!bp_cart_vaciar_navegando()) {
+        return;
+    }
     if (!is_admin() && (is_product() || is_shop() || is_product_category()) && WC() && WC()->cart && WC()->cart->get_cart_contents_count() > 0) {
         WC()->cart->empty_cart();
     }
@@ -1782,13 +1825,17 @@ add_action('template_redirect', function () {
     if (!WC()->cart->is_empty()) {
         return;
     }
-    $en_carrito  = function_exists('is_cart') && is_cart();
-    $en_checkout = function_exists('is_checkout') && is_checkout() && !is_wc_endpoint_url();
-    if ($en_carrito || $en_checkout) {
+    // Solo el carrito vacio vuelve al inicio. El checkout NO se redirige nunca
+    // por estar vacio: se muestra siempre para no perder la pagina de pago.
+    $en_carrito = function_exists('is_cart') && is_cart();
+    if ($en_carrito) {
         wp_safe_redirect(home_url('/'));
         exit;
     }
 }, 1);
+
+// El checkout se tiene siempre: WooCommerce no lo manda al carrito por estar vacio.
+add_filter('woocommerce_checkout_redirect_empty_cart', '__return_false');
 
 // ===== CHECKOUT: aviso del campo "Crear una contraseña para la cuenta" =====
 // FIX 22/10 (Felix): el aviso de error salia como "Crear una contraseña para la cuenta es un
@@ -1799,3 +1846,63 @@ add_filter('woocommerce_checkout_required_field_notice', function($notice, $fiel
     }
     return $notice;
 }, 10, 3);
+
+
+// ===== CHECKOUT: invitado con un email que YA tiene cuenta =====
+// La traduccion es_ES del mensaje de WooCommerce pierde el enlace de "Please log in",
+// asi que el invitado solo leia "Por favor, accede" sin poder ir al login.
+// Se devuelve el aviso con un enlace: abre el login del propio checkout (.showlogin)
+// y, si ese JS no actua, lleva a /mi-cuenta/ con vuelta al checkout.
+add_filter('woocommerce_registration_error_email_exists', function($message, $email = '') {
+    $login_url = add_query_arg('redirect_to', rawurlencode(wc_get_checkout_url()), wc_get_page_permalink('myaccount'));
+    return 'Ya hay una cuenta con <strong>' . esc_html($email) . '</strong>. '
+        . 'Tienes que iniciar sesión para continuar. '
+        . '<a href="' . esc_url($login_url) . '" class="showlogin">Iniciar sesión</a>';
+}, 10, 2);
+
+// ===== Avisos de WooCommerce visibles (checkout, login, /mi-cuenta/) =====
+// main.css oculta .woocommerce-notices-wrapper con !important. Aqui se marca con
+// .bp-visible el contenedor SOLO cuando lleva un error, y el CSS lo vuelve a
+// mostrar. Asi se ven los errores de login/registro y del checkout, sin
+// resucitar el "producto anadido al carrito".
+add_action('wp_footer', function() {
+    ?>
+    <script id="bp-avisos-woocommerce">
+    (function () {
+        function marcar(w) {
+            if (!w || w.getAttribute('data-bp-avisos') === '1') { return; }
+            w.setAttribute('data-bp-avisos', '1');
+            function actualizar() {
+                var hayError = !!w.querySelector('.woocommerce-error');
+                var yaVisible = w.classList.contains('bp-visible');
+                w.classList.toggle('bp-visible', hayError);
+                if (hayError && !yaVisible) {
+                    var r = w.getBoundingClientRect();
+                    if (r.top < 0 || r.bottom > (window.innerHeight || 0)) {
+                        try { w.scrollIntoView({behavior: 'smooth', block: 'center'}); } catch (e) { w.scrollIntoView(); }
+                    }
+                }
+            }
+            if (window.MutationObserver) {
+                new MutationObserver(actualizar).observe(w, {childList: true, subtree: true, characterData: true});
+            }
+            actualizar();
+        }
+        function escanear() {
+            var lista = document.querySelectorAll('.woocommerce-notices-wrapper');
+            for (var i = 0; i < lista.length; i++) { marcar(lista[i]); }
+        }
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', escanear);
+        } else {
+            escanear();
+        }
+        window.addEventListener('load', escanear);
+        if (window.jQuery) {
+            jQuery(document.body).on('updated_checkout checkout_error wc_fragments_refreshed', escanear);
+        }
+        setTimeout(escanear, 1500);
+    })();
+    </script>
+    <?php
+}, 98);

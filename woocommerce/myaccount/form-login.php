@@ -41,7 +41,7 @@ do_action( 'woocommerce_before_customer_login_form' ); ?>
 			</p>
 			<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
 				<label for="password"><?php esc_html_e( 'Password', 'woocommerce' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span><span class="screen-reader-text"><?php esc_html_e( 'Required', 'woocommerce' ); ?></span></label>
-				<input class="woocommerce-Input woocommerce-Input--text input-text" type="password" name="password" id="password" autocomplete="current-password" required aria-required="true" />
+				<div class="bp-password-wrap"><input class="woocommerce-Input woocommerce-Input--text input-text" type="password" name="password" id="password" autocomplete="current-password" required aria-required="true" /><button type="button" class="bp-toggle-password" aria-label="Mostrar contraseña" tabindex="-1"><i class="fas fa-eye"></i></button></div>
 			</p>
 
 			<?php do_action( 'woocommerce_login_form' ); ?>
@@ -67,7 +67,6 @@ do_action( 'woocommerce_before_customer_login_form' ); ?>
 				$google_id = bp_get_setting('google_client_id', '');
 				$apple_id  = bp_get_setting('apple_client_id', '');
 				if ($google_id || $apple_id) : ?>
-				<div class="bp-social-divider"><span>o inicia con</span></div>
 				<div class="bp-social-buttons">
 					<?php if ($google_id) : ?>
 					<a href="<?php echo esc_url(home_url('/auth/google/')); ?>" class="bp-social-btn bp-social-btn--google">
@@ -119,7 +118,7 @@ do_action( 'woocommerce_before_customer_login_form' ); ?>
 
 				<p class="woocommerce-form-row woocommerce-form-row--wide form-row form-row-wide">
 					<label for="reg_password"><?php esc_html_e( 'Password', 'woocommerce' ); ?>&nbsp;<span class="required" aria-hidden="true">*</span><span class="screen-reader-text"><?php esc_html_e( 'Required', 'woocommerce' ); ?></span></label>
-					<input type="password" class="woocommerce-Input woocommerce-Input--text input-text" name="password" id="reg_password" autocomplete="new-password" required aria-required="true" />
+					<div class="bp-password-wrap"><input type="password" class="woocommerce-Input woocommerce-Input--text input-text" name="password" id="reg_password" autocomplete="new-password" required aria-required="true" /><button type="button" class="bp-toggle-password" aria-label="Mostrar contraseña" tabindex="-1"><i class="fas fa-eye"></i></button></div>
 				</p>
 
 			<?php else : ?>

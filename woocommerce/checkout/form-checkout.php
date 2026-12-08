@@ -60,24 +60,7 @@ jQuery(function($) {
         $(this).closest('.bp-payment-method').find('.bp-payment-box').slideDown();
     });
 
-    /* ─── Ocultar formulario de abogados si se quita el producto del carrito ─── */
-    function bp_abg_toggle_extra() {
-        var tiene_abg = false;
-        $('.shop_table .cart_item').each(function(){
-            if ($(this).text().toLowerCase().indexOf('abogado') !== -1 ||
-                $(this).text().toLowerCase().indexOf('abog') !== -1) {
-                tiene_abg = true;
-                return false;
-            }
-        });
-        if (tiene_abg) {
-            $('.bp-checkout-extra').show();
-        } else {
-            $('.bp-checkout-extra').hide();
-        }
-    }
-    // Al cargar y cada vez que WooCommerce refresca el checkout
-    bp_abg_toggle_extra();
-    $(document.body).on('updated_checkout', bp_abg_toggle_extra);
+    // [ADITIVO 30-nov-2026 Felix] Eliminada logica JS que ocultaba el formulario por texto 'abogado'.
+    // Ahora la visibilidad la decide el servidor (pinta el box solo si el bono tiene tipo_formulario_bono).
 });
 </script>

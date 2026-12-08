@@ -20,6 +20,7 @@ get_header(); ?>
                         'orders',
                         'downloads',
 						'credito-bonospremium',
+						'tarjetas-regalo',
 						'wlfmc-wishlist',
                     ],
                     'Ajustes' => [

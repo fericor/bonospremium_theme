@@ -418,9 +418,11 @@ button {
 .bp-page-title { color: var(--bp-primary); font-size: 25px; }
 
 /* Products grid */
+/* 19/11/2026 (Félix): 3 columnas en escritorio para que las imágenes del loop
+   se vean más grandes, en la misma proporción que en móvil (antes 4 columnas). */
 .bp-products-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     gap: 20px;
     padding: 0;
     margin: 0;
@@ -462,17 +464,22 @@ button {
 }
 
 /* Product name (under establishment) */
+/* 29/10/2026: una línea y puntos suspensivos al borde del contenedor.
+   Se quita -webkit-line-clamp (cortaba por palabra y dejaba hueco) y se
+   compensa el nowrap limitando el ancho mínimo de la tarjeta para que la
+   rejilla NO se ensanche. */
 .bp-product-name {
     font-size: 15px;
-    font-weight: 400;
+    font-weight: 200;
     color: var(--bp-text-black);
     line-height: 1.3;
     margin-bottom: 8px;
-    font-weight: 200;
-    display: -webkit-box;
-    -webkit-line-clamp: 1;
-    -webkit-box-orient: vertical;
+    display: block;
+    white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    max-width: 100%;
 }
 .bp-product-card:hover {
     /*box-shadow: 0 8px 25px rgba(0,0,0,.1);
@@ -2973,20 +2980,29 @@ input.qty {
     margin: 0 auto;
 }
 
-/* Estilo de la tarjeta de error */
+/* Estilo de la tarjeta de error — simple, tipo app (26/11/2026)
+   Se cambia en el estilo GLOBAL para que el aviso nazca ya asi: si solo se
+   sobreescribe por selector, el primer frame se pinta con el estilo viejo
+   (border 6px + sombra) y se ve el parpadeo. */
 .woocommerce-error {
-    background: #fff8f8;
-    border-radius: 16px;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.12), 0 4px 10px rgba(0, 0, 0, 0.05);
-    padding: 20px 24px 20px 58px;
+    background: #fdf4f3 !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    padding: 12px 14px !important;
     list-style: none;
-    border-left: 6px solid #e74c3c;
-    
-    backdrop-filter: blur(4px);
-    font-size: 15px;
-    line-height: 1.5;
-    color: #2d3748;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    line-height: 1.4 !important;
+    color: var(--bp-text);
     position: relative;
+}
+
+/* Sin icono en ningun aviso de error (WooCommerce lo pinta con ::before) */
+.woocommerce-error::before {
+    content: none !important;
+    display: none !important;
 }
 
 /* Ícono decorativo en una esquina sin tapar el texto */
@@ -3005,10 +3021,10 @@ input.qty {
     margin-bottom: 4px;
 }
 
-/* Estilo para el texto en negrita */
+/* El texto destacado mantiene el tono, sin negrita */
 .woocommerce-error strong {
-    font-weight: 600;
-    color: #c0392b;
+    font-weight: 400 !important;
+    color: #b3261e;
 }
 
 /* Enlace de "¿Has olvidado tu contraseña?" */
@@ -3029,8 +3045,8 @@ input.qty {
 /* ── Móvil pequeño (≤480px): mensajes WooCommerce ── */
 @media (max-width: 480px) {
     .woocommerce-error {
-        padding: 16px 18px 16px 44px;
-        font-size: 14px;
+        padding: 11px 13px;
+        font-size: 12.5px;
     }
     .woocommerce-error::before {
         font-size: 24px;
@@ -3803,10 +3819,12 @@ li.product .wlfmc-add-button a.wlfmc-btn-outofstock .wlfmc-icon-heart { color: v
     }
 
     /* Todas las imágenes del loop con tamaño fijo 276×206 */
+    /* 19/11/2026 (Félix): la imagen del loop crece con la tarjeta y mantiene la
+       proporción 7:5 (la misma que en móvil); antes estaba clavada a 206 px de alto. */
     .bp-product-image-wrap {
         border-radius: 0;
-        height: 206px;
-        aspect-ratio: auto;
+        height: auto;
+        aspect-ratio: 7 / 5;
     }
 
     .bp-product-info {
@@ -4497,3 +4515,200 @@ li.product .wlfmc-add-button a.wlfmc-btn-outofstock .wlfmc-icon-heart { color: v
 .bp-single-desc p:last-child { margin-bottom: 0; }
 .bp-condiciones-body a,
 .bp-single-desc a { text-decoration: underline; }
+
+/* 22/10/2026: el formato del editor (negritas, cursivas, listas) no se veía
+   porque los resets globales quitaban los estilos de lista. */
+.bp-single-desc p { margin: 0 0 12px; }
+.bp-single-desc ul { list-style: disc outside; margin: 0 0 14px; padding-left: 22px; }
+.bp-single-desc ol { list-style: decimal outside; margin: 0 0 14px; padding-left: 22px; }
+.bp-single-desc ul li { list-style: disc outside; display: list-item; margin: 0 0 6px; }
+.bp-single-desc ol li { list-style: decimal outside; display: list-item; margin: 0 0 6px; }
+.bp-single-desc strong, .bp-single-desc b { font-weight: 700; }
+.bp-single-desc em, .bp-single-desc i { font-style: italic; }
+.bp-single-desc h1, .bp-single-desc h2, .bp-single-desc h3,
+.bp-single-desc h4, .bp-single-desc h5, .bp-single-desc h6 { font-weight: 700; line-height: 1.3; margin: 0 0 10px; }
+.bp-single-desc a { text-decoration: underline; }
+.bp-single-desc blockquote { margin: 0 0 14px; padding-left: 14px; border-left: 3px solid currentColor; opacity: .85; }
+
+
+/* 29/10/2026: la tarjeta puede encogerse aunque el nombre no corte por palabra;
+   sin esto el texto en una línea ensancha la columna de la rejilla. */
+.bp-products-grid > li,
+.bp-products-grid .bp-product-card,
+.bp-products-grid .bp-product-info {
+    min-width: 0;
+}
+
+
+/* 29/10/2026: flechas del carrusel de la ficha (centradas a media altura).
+   Solo se muestran si hay 2+ imágenes (clase bp-nav-on que pone el JS). */
+.bp-slider-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255,255,255,.92);
+    color: #1f2937;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgba(0,0,0,.18);
+    transition: background .18s ease, transform .18s ease, opacity .18s ease;
+    opacity: .85;
+}
+.bp-slider.bp-nav-on .bp-slider-nav { display: flex; }
+.bp-slider-nav:hover { background: #fff; opacity: 1; }
+.bp-slider-nav:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.bp-slider-prev { left: 10px; }
+.bp-slider-next { right: 10px; }
+@media (max-width: 768px) {
+    .bp-slider-nav { width: 32px; height: 32px; }
+    .bp-slider-prev { left: 6px; }
+    .bp-slider-next { right: 6px; }
+}
+
+/* 29/10/2026: la descripción debe verse como en el editor. El `p { text-align:
+   justify }` global justificaba el texto normal (en el editor va a la izquierda)
+   y pisaba la herencia de los <div style="text-align:center"> que genera el
+   editor al pegar contenido. Ahora la base es izquierda, los párrafos heredan y
+   solo se centra/derecha lo que el propio contenido marca. */
+
+.bp-single-desc { text-align: left; }
+.bp-single-desc p,
+.bp-single-desc li { text-align: inherit; }
+
+.bp-single-desc [style*="text-align: center"] p,
+.bp-single-desc [style*="text-align:center"] p,
+.bp-single-desc [style*="text-align: center"] li,
+.bp-single-desc [style*="text-align:center"] li { text-align: center; }
+
+.bp-single-desc [style*="text-align: right"] p,
+.bp-single-desc [style*="text-align:right"] p { text-align: right; }
+
+.bp-single-desc [style*="text-align: left"] p,
+.bp-single-desc [style*="text-align:left"] p { text-align: left; }
+
+/* 29/10/2026: las listas de "Condiciones" dejaban un hueco al final que en el
+   editor no existe. Se anula el margen inferior cuando la lista (o el párrafo)
+   es el último elemento del bloque, y se ajusta el espacio entre ítems. */
+.bp-condiciones-body ul,
+.bp-condiciones-body ol { margin: 0 0 8px; padding-left: 22px; }
+.bp-condiciones-body li { margin: 0 0 3px; }
+.bp-condiciones-body li:last-child { margin-bottom: 0; }
+.bp-condiciones-body ul:last-child,
+.bp-condiciones-body ol:last-child,
+.bp-condiciones-body p:last-child { margin-bottom: 0; }
+.bp-condiciones-body > :last-child { margin-bottom: 0; }
+
+/* 29/10/2026: las flechas del carrusel solo en escritorio; en móvil se
+   desliza con el dedo y estorbaban. */
+@media (max-width: 768px) {
+    .bp-slider .bp-slider-nav { display: none !important; }
+}
+
+/* ===== FIX 26/11/2026: los avisos de WooCommerce eran invisibles =====
+   main.css oculta TODAS las .woocommerce-notices-wrapper con !important, y ahi
+   van los errores de: checkout (campos, email ya registrado, pago), login del
+   checkout y /mi-cuenta/ (usuario inexistente, contrasena incorrecta, alta con
+   email repetido). El JS del footer marca con .bp-visible solo los contenedores
+   que llevan un error, para no resucitar el "producto anadido al carrito".
+   Estilo simple de la app. */
+.woocommerce-notices-wrapper.bp-visible {
+    display: block !important;
+    width: 95%;
+    max-width: 95%;
+    margin: 0 auto 18px;
+}
+
+body.woocommerce-checkout .woocommerce-notices-wrapper.bp-visible,
+form.checkout .woocommerce-notices-wrapper.woocommerce-NoticeGroup-checkout,
+form.checkout .woocommerce-NoticeGroup-checkout {
+    display: block !important;
+    width: 95%;
+    max-width: 95%;
+    margin: 0 auto 18px;
+}
+
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error {
+    background: #fdf4f3;
+    border: 0;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    box-shadow: none;
+    backdrop-filter: none;
+    padding: 12px 14px;
+    margin: 0;
+    list-style: none;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--bp-text);
+}
+
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error li,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error li {
+    margin: 0;
+    padding: 0;
+}
+
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error li + li,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error li + li {
+    margin-top: 8px;
+}
+
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error strong,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error strong {
+    color: #b3261e;
+    font-weight: 400;
+}
+
+/* Enlace de accion ("Iniciar sesion") como boton compacto de la app */
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error a.showlogin,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error a.showlogin {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 8px 14px;
+    background: var(--bp-primary);
+    border: 0;
+    border-radius: 8px;
+    color: var(--bp-text-white);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.1;
+    text-decoration: none;
+}
+
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error a.showlogin:hover,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error a.showlogin:hover {
+    background: var(--bp-primary-dark);
+    color: var(--bp-text-white);
+}
+
+/* Sin icono */
+.woocommerce-notices-wrapper.bp-visible .woocommerce-error::before,
+form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error::before {
+    content: none !important;
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    .woocommerce-notices-wrapper.bp-visible .woocommerce-error,
+    form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error {
+        padding: 11px 13px;
+        font-size: 12.5px;
+    }
+    .woocommerce-notices-wrapper.bp-visible .woocommerce-error a.showlogin,
+    form.checkout .woocommerce-NoticeGroup-checkout .woocommerce-error a.showlogin {
+        display: block;
+        text-align: center;
+    }
+}

@@ -142,18 +142,6 @@
     // La clave de Google viaja en el src de la API (exigencia de Google); el
     // localize solo la publica si el proveedor activo es Google.
     function bpGmapKey() { return (window.bp_compartir && bp_compartir.maps_api_key) || ''; }
-    // Google llama a esta función global cuando la clave no vale (caducada, sin
-    // facturación, restringida a otro dominio...). Sin esto el mapa queda gris.
-    var BP_GMAP_MSG = 'Google Maps rechazó la API Key (revisa la clave y la facturación en la consola de Google). Mientras tanto, cambia el proveedor a <strong>OpenStreetMap</strong> en el panel del tema.';
-    window.gm_authFailure = function() {
-        if (!bpEsGmap()) { return; }
-        window.bpGmapAuthFallo = true;
-        avisoMapa(BP_GMAP_MSG);
-        var f = document.querySelector('.bp-bono-mapa');
-        if (f && !f.querySelector('.gm-style')) {
-            f.innerHTML = '<p style="padding:20px;text-align:center;color:#888;font-size:14px;margin:0;">No se pudo dibujar el mapa de Google (revisa la API Key en el panel).</p>';
-        }
-    };
 
     function bpProveedor() {
         var p = (window.bp_compartir && bp_compartir.map_provider) ? String(bp_compartir.map_provider) : 'osm';
@@ -240,10 +228,6 @@
                 if (bpEsGmap()) {
                     // Google Maps en la ficha: misma capa que en el panel
                     if (!bpGmapKey()) return;
-                    if (window.bpGmapAuthFallo) {
-                        $el.html('<p style="padding:20px;text-align:center;color:#888;font-size:14px;margin:0;">No se pudo dibujar el mapa de Google (revisa la API Key en el panel).</p>');
-                        return;
-                    }
                     var gm = new google.maps.Map($el[0], {
                         center: { lat: lat, lng: lng },
                         zoom: 15,
@@ -503,7 +487,6 @@
     }
 
     function crearMapaGmap() {
-        if (window.bpGmapAuthFallo) { avisoMapa(BP_GMAP_MSG); return; }
         if (typeof google === 'undefined' || !google.maps || !google.maps.Map) {
             avisoMapa('No se pudo cargar el mapa de Google Maps.');
             return;

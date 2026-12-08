@@ -71,6 +71,8 @@ function bp_get_settings() {
         'apple_key_id'           => '',
         'apple_private_key'      => '',
         'related_max_products'   => 8,
+        // Vaciar el carrito al navegar por la tienda (desactivado por defecto, 27/11/2026)
+        'cart_vaciar_navegando'  => 0,
     );
     $saved = get_option(BP_SETTINGS_KEY, array());
     return wp_parse_args(is_array($saved) ? $saved : array(), $defaults);
@@ -157,6 +159,8 @@ function bp_save_settings_handler() {
     $s['apple_key_id']           = isset($in['apple_key_id'])           ? sanitize_text_field($in['apple_key_id'])           : '';
     $s['apple_private_key']      = isset($in['apple_private_key'])      ? sanitize_textarea_field($in['apple_private_key'])  : '';
     $s['related_max_products']   = isset($in['related_max_products'])   ? absint($in['related_max_products'])                : 8;
+    // Carrito: casilla (1) o desactivado (0)
+    $s['cart_vaciar_navegando']  = !empty($in['cart_vaciar_navegando']) ? 1 : 0;
 
     // Redes Sociales
     foreach (array('social_facebook','social_instagram','social_whatsapp','social_twitter','social_youtube','social_tiktok') as $k) {
@@ -601,6 +605,19 @@ function bp_settings_page() {
                         <tr>
                             <th scope="row"><label for="related-max">Máximo productos</label></th>
                             <td><input type="number" id="related-max" name="bp[related_max_products]" value="<?php echo esc_attr($s['related_max_products'] ?: 8); ?>" class="small-text" min="1" max="30" /> <span class="description">Número máximo de bonos relacionados a mostrar (1-30).</span></td>
+                        </tr>
+                    </table>
+                </div>
+                <div class="bp-section">
+                    <h3 class="bp-section__title">🛒 Carrito <span class="bp-badge">Opcional</span></h3>
+                    <p class="bp-section__desc">Cómo se comporta el carrito cuando el cliente navega por la tienda con bonos ya añadidos.</p>
+                    <table class="form-table bp-form-table" role="presentation">
+                        <tr>
+                            <th scope="row"><label for="cart-vaciar-navegando">Vaciar el carrito al navegar</label></th>
+                            <td>
+                                <label><input type="checkbox" id="cart-vaciar-navegando" name="bp[cart_vaciar_navegando]" value="1" <?php checked(!empty($s['cart_vaciar_navegando'])); ?> /> Vaciar el carrito al entrar en un producto, en la tienda o en una categoría</label>
+                                <p class="description"><strong>Desactivado (recomendado)</strong>: el carrito conserva los bonos que el cliente vaya añadiendo. <strong>Activado</strong>: al entrar en una ficha o en el listado se vacía el carrito y solo queda el último bono añadido.</p>
+                            </td>
                         </tr>
                     </table>
                 </div>
